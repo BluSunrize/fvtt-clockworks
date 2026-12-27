@@ -232,20 +232,20 @@ export class ClocksSidebarTab extends HandlebarsApplicationMixin(AbstractSidebar
             const includeFolder = (folder) => {
                 if (!folder) return;
                 if (typeof folder === 'string') folder = allFolders.get(folder);
-                if (!folder) return;
-                folderIds.add(folder.id);
-                if (folder.folder)
-                    includeFolder(folder);
+                while (folder && !folderIds.has(folder.id)) {
+                    folderIds.add(folder.id);
+                    folder = folder.folder && allFolders.get(folder.folder);
+                }
             };
 
-            // First search folders by name
-            allFolders
-                .filter(f => regex.test(SearchFilter.cleanQuery(f.name)))
-                .forEach(includeFolder);
+            // Ancestors reveal the path to a match, but only name matches include their clocks.
+            const matchingFolders = allFolders.filter(f => regex.test(SearchFilter.cleanQuery(f.name)));
+            const matchingFolderIds = new Set(matchingFolders.map(f => f.id));
+            matchingFolders.forEach(includeFolder);
 
             // Then search for clocks, either by name or found in previously selected folders
             allClocks
-                .filter(c => regex.test(SearchFilter.cleanQuery(c.name)) || folderIds.has(c.folder))
+                .filter(c => regex.test(SearchFilter.cleanQuery(c.name)) || matchingFolderIds.has(c.folder))
                 .forEach(c => {
                     entryIds.add(c.id);
                     includeFolder(c.folder);
@@ -260,7 +260,7 @@ export class ClocksSidebarTab extends HandlebarsApplicationMixin(AbstractSidebar
                 if (query && match)
                     el.classList.add('expanded');
                 else
-                    el.classList.toggle('expaned', ClocksSidebarTab.#expandedFolders[el.dataset.folderId]);
+                    el.classList.toggle('expanded', Boolean(ClocksSidebarTab.#expandedFolders[el.dataset.folderId]));
             }
             else
                 el.style.display = (!query || entryIds.has(el.dataset.clockId)) ? 'flex' : 'none';
